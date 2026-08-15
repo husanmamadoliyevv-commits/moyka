@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EliteWash - Luxury Service</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* REJIMLAR UCHUN CSS */
+        body.dark { background-color: #020617; color: #f8fafc; }
+        body.light { background-color: #f3f4f6; color: #111827; }
+
+        .dark .card { background: #0f172a; border-color: #1e293b; }
+        .light .card { background: #ffffff; border-color: #e5e7eb; shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+
+        .booked { opacity: 0.2; pointer-events: none; text-decoration: line-through; }
+        #adminModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 1000; padding: 20px; overflow-y: auto; }
+        
+        .transition-all { transition: all 0.3s ease; }
+    </style>
+</head>
+<body class="dark transition-all pb-20">
+
+    <!-- ADMIN PANEL -->
+    <div id="adminModal">
+        <div class="max-w-6xl mx-auto bg-slate-900 text-white p-8 rounded-3xl border border-slate-800 mt-10">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-black uppercase">Admin Boshqaruvi</h2>
+                <button onclick="document.getElementById('adminModal').style.display='none'" class="text-red-500">Yopish</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="text-slate-400 border-b border-slate-800">
+                        <tr>
+                            <th class="p-4">Mijoz</th>
+                            <th class="p-4">Mashina/Vaqt</th>
+                            <th class="p-4">Status</th>
+                            <th class="p-4">Amallar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- NAVBAR -->
+    <nav class="p-4 border-b border-slate-800 sticky top-0 z-50 backdrop-blur-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <span class="text-2xl font-black italic">ELITE<span class="text-blue-500">WASH</span></span>
+            <div class="flex items-center space-x-4">
+                <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-blue-600 transition">
+                    <i id="themeIcon" class="fas fa-sun text-yellow-400"></i>
+                </button>
+                <button onclick="loginAdmin()" class="text-xs font-bold bg-blue-600 px-4 py-2 rounded-lg">ADMIN</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 mt-10 max-w-6xl">
+        <!-- Categories -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+            <div onclick="showModels('personal', this)" class="card p-8 rounded-[2rem] border cursor-pointer text-center hover:border-blue-500 transition-all">
+                <i class="fas fa-car text-4xl text-blue-500 mb-4"></i>
+                <h3 class="font-bold">Shaxsiy</h3>
+            </div>
+            <div onclick="showModels('suv', this)" class="card p-8 rounded-[2rem] border cursor-pointer text-center hover:border-blue-500 transition-all">
+                <i class="fas fa-truck-pickup text-4xl text-blue-500 mb-4"></i>
+                <h3 class="font-bold">SUV / Jip</h3>
+            </div>
+            <div onclick="showModels('truck', this)" class="card p-8 rounded-[2rem] border cursor-pointer text-center hover:border-blue-500 transition-all">
+                <i class="fas fa-truck-moving text-4xl text-blue-500 mb-4"></i>
+                <h3 class="font-bold">Truck</h3>
+            </div>
+        </div>
+
+        <div id="modelsGrid" class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-12 hidden"></div>
+
+        <div id="bookingSection" class="card rounded-[3rem] p-8 border hidden animate-fade">
+            <div class="flex flex-col md:flex-row gap-10">
+                <div class="w-full md:w-1/2">
+                    <img id="carImg" src="" class="w-full h-80 object-cover rounded-[2rem] shadow-2xl">
+                </div>
+                <div class="w-full md:w-1/2">
+                    <h2 id="carTitle" class="text-4xl font-bold mb-2 italic"></h2>
+                    <p id="carPrice" class="text-blue-500 text-2xl font-bold mb-6"></p>
+                    <div id="timeGrid" class="grid grid-cols-4 gap-2 mb-6"></div>
+                    <input type="text" id="uName" placeholder="Ismingiz" class="w-full p-4 rounded-xl mb-3 bg-transparent border border-slate-700">
+                    <input type="tel" id="uPhone" placeholder="+998" class="w-full p-4 rounded-xl mb-6 bg-transparent border border-slate-700">
+                    <button onclick="confirmOrder()" class="w-full bg-blue-600 py-4 rounded-2xl font-bold text-xl hover:bg-blue-700">BRON QILISH</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const carData = {
+            personal: [
+                { name: "Malibu 2", price: 55000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS0tLv4ghVHETQ-aI_xSjwImItFTebi1fkRjDZculmFFByEjODPUac1fo8&s=10" },
+                { name: "Gentra", price: 40000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTyPyalDYpMWg5cpxNRr9fUPLQVdiqZrfktCdQ6ovysr1_fp4_IENkiRpzj&s=10" },
+                { name: "Cobalt", price: 35000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsA6Qq-BydvrZLYxVmbOmexJoAHe0JDYykQCPeeFqdHVtRJLeaJbI5NTY&s=10" },
+                { name: "Onix", price: 45000, url: "https://www.uzdaily.uz/media/filer_public_thumbnails/filer_public/68/ba/68ba74f5-e6d9-4706-add7-83421ebcd729/onixfront_20260613095633.webp__760x507_crop_subsampling-2.webp" },
+                { name: "Monza", price: 50000, url: "https://orientrentcar.uz/wp-content/uploads/2024/07/47-es.jpg" },
+                { name: "BMW M5", price: 80000, url: "https://images.pistonheads.com/nimg/42597/P90391323_highRes_the-new-bmw-m5-compe.jpg" },
+                { name: "Mercedes E", price: 85000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQyqBppZIUleXvsXgLC2VaFGL8fcS4860gH834pHrv130552L4leao2O6g&s=10" },
+                { name: "Elantra", price: 45000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO7KiQKHiZuFszHcbJE3p1kFc85EmbwnPMMMsIOAenDMp72saqoAEyFQ1u&s=10" },
+                { name: "Kia K5", price: 50000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSvQn_1Shnam8G-lTHTEcuHAiRRoMQxnpiEk5dC98nv24pegM2Wx2zEl7c&s=10" },
+                { name: "Camry", price: 55000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRiX7GqxkKbYvjbdqdCO9gs-vGnw9uYdglvLCukwNy9xqq3YIRaq94nhM2o&s=10" }
+            ],
+            suv: [
+                { name: "Tahoe", price: 100000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQDrYBhXD_LNgwW1qiuPy9xDkGPjlbclFyRHuAm2z-jHyNIKsg6fFoi_tPT&s=10" },
+                { name: "Equinox", price: 75000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTTiqjH_zW5G7kZnzuBJ0ji511cZg101MfpXfLg5SDOEev1jNWkc4BKoSc&s=10" },
+                { name: "Captiva 5", price: 80000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRRWunELdregGcFK7Uknx0tGkuwce8NifySpycdEmEkxdpYbG6AIz3Bw9WE&s=10" },
+                { name: "BMW X5", price: 110000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQYTNbS2mqhiHYkntASZOhzQNY6BSRdESf7a2X1U16JXk3L65h443XgOPI&s=10" },
+                { name: "Prado", price: 100000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRzMasoSBcj66JA5kBwu4wW_Ii70pK8wVCwLxAwQkMuNO4GFreBSKc2dYRn&s=10" },
+                { name: "G-Wagon", price: 150000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQXmwvMB99yiUXt93bmoNRgTLVQInptlxzFoRnDC1lkiO4H769m9_2o2d0&s=10" },
+                { name: "Santa Fe", price: 85000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQva_GOw9nYbot9xSrppLNpVlgK3Q65LikhBoqc7jRBeymksDsUD5DFt-I&s=10" },
+                { name: "Sportage", price: 80000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzz3ZZ8LV9ffi8lf5Fmfis3ld0Ln3y1JXvspPgrJKhlOS2EY9LMNjtFeU&s=10" },
+                { name: "LX570", price: 120000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTbtIFQ2w6nQXTDYeXw0sZU3SOArbVvBDq-aQnOYaR2xn_q-WZL9pWcTK3l&s=10" },
+                { name: "Range Rover", price: 130000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRyN1_YOG5GOghCga1SIsF-NgnSxgfa2yud0y2akdIofj70UNvzLUq_cd8&s=10" }
+            ],
+            truck: [
+                { name: "ISUZU", price: 120000, url: "https://di-uploads-pod15.dealerinspire.com/nimnichtisuzutrucks/uploads/2024/08/NIT_Moving_delivery_truck_ls_1.jpg" },
+                { name: "MAN", price: 200000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQyV28Ch_bwPIXDA6k8mM_UBhITwVEKGyCYDp0fI9YyPnE9QzGVvHfbZDNX&s=10" },
+                { name: "Kamaz", price: 180000, url: "https://www.shutterstock.com/image-photo/novyy-urengoy-russia-march-29-600w-2616578715.jpg" },
+                { name: "Sprinter", price: 90000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9rrHmiP-2yXoanvWP88lgAOzRo5DoAYfp_VdqRdmntA&s=10" },
+                { name: "Gazelle", price: 80000, url: "https://upload.wikimedia.org/wikipedia/commons/d/dc/Gaz-322132_TAXI.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original" },
+                { name: "Volvo", price: 220000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRQjpkD6Jz_Xwo9RvaXadRRrd6xCQAuE5n-gzHQUHw9r5qtLoh_WxK9jR4&s=10" },
+                { name: "Scania", price: 210000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSw3Vv1jPfaxvwb3rr18fLg79cpmhuq4t_Be55loiXHVLboTCjFhbW9C1hQ&s=10" },
+                { name: "HD78", price: 110000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTJxvuiEDl2ddJ5JWLOVaPTrflTJqKnGoK_PQZ-f70QmFkd-aGyoZfSs7yv&s=10" },
+                { name: "Damas", price: 35000, url: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTQLgypw-o7tYq_0Ys7nH6gN6FPzNg1G3lBcQtDfd2Vn1uPkIwNhNJ14Hg&s=10" },
+                { name: "F-150", price: 100000, url: "https://www.usnews.com/object/image/0000019b-2d98-d872-abbf-bfbbd7c40000/2026-ford-f-150-front-angle-view-ak.jpg?update-time=1765996549361&size=responsive640&format=webp" }
+            ]
+        };
+
+        let selectedCar = null, selectedTime = null, bookedTimes = [];
+
+        function toggleTheme() {
+            const b = document.body;
+            const icon = document.getElementById('themeIcon');
+            if (b.classList.contains('dark')) {
+                b.classList.replace('dark', 'light');
+                icon.classList.replace('fa-sun', 'fa-moon');
+                icon.style.color = "#1e293b";
+            } else {
+                b.classList.replace('light', 'dark');
+                icon.classList.replace('fa-moon', 'fa-sun');
+                icon.style.color = "#fbbf24";
+            }
+        }
+
+        async function fetchBooked() {
+            const r = await fetch('http://localhost:3000/api/booked-times');
+            bookedTimes = await r.json();
+        }
+
+        function showModels(type, el) {
+            const grid = document.getElementById('modelsGrid');
+            grid.innerHTML = ''; grid.classList.remove('hidden');
+            carData[type].forEach(car => {
+                const item = document.createElement('div');
+                item.className = "card p-4 rounded-xl border cursor-pointer text-center font-bold text-sm hover:border-blue-500 transition";
+                item.innerText = car.name;
+                item.onclick = () => selectCar(car);
+                grid.appendChild(item);
+            });
+        }
+
+        async function selectCar(car) {
+            selectedCar = car; await fetchBooked();
+            document.getElementById('bookingSection').classList.remove('hidden');
+            document.getElementById('carImg').src = car.url;
+            document.getElementById('carTitle').innerText = car.name;
+            document.getElementById('carPrice').innerText = car.price.toLocaleString() + " so'm";
+
+            const tGrid = document.getElementById('timeGrid'); tGrid.innerHTML = '';
+            ["09:00", "11:00", "13:00", "15:00", "17:00", "19:00", "21:00", "23:00"].forEach(t => {
+                const isTaken = bookedTimes.includes(t);
+                const btn = document.createElement('div');
+                btn.className = `p-3 border rounded-xl text-center font-bold text-xs cursor-pointer ${isTaken ? 'booked' : 'hover:border-blue-500'}`;
+                btn.innerText = t;
+                if(!isTaken) btn.onclick = function() {
+                    document.querySelectorAll('#timeGrid div').forEach(d => d.classList.remove('bg-blue-600'));
+                    this.classList.add('bg-blue-600'); selectedTime = t;
+                };
+                tGrid.appendChild(btn);
+            });
+        }
+
+        async function confirmOrder() {
+            const name = document.getElementById('uName').value, phone = document.getElementById('uPhone').value;
+            if(!name || !phone || !selectedTime) return alert("To'ldiring!");
+            await fetch('http://localhost:3000/api/book', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ name, phone, car: selectedCar.name, time: selectedTime, source: "Web-Sayt" })
+            });
+            alert("Band qilindi!"); location.reload();
+        }
+
+        function loginAdmin() {
+            if(prompt("Parol:") === "admin123") {
+                document.getElementById('adminModal').style.display = 'block';
+                loadAdminData();
+            }
+        }
+
+        async function loadAdminData() {
+            const res = await fetch('http://localhost:3000/api/admin/bookings');
+            const data = await res.json();
+            const body = document.getElementById('adminTableBody'); body.innerHTML = '';
+            data.reverse().forEach(b => {
+                const row = `<tr class="border-b border-slate-800">
+                    <td class="p-4"><b>${b.name}</b><br><small>${b.phone}</small></td>
+                    <td class="p-4">${b.car}<br><span class="text-blue-400">${b.time}</span></td>
+                    <td class="p-4"><span class="${b.status === 'completed' ? 'text-green-500' : 'text-yellow-500'}">${b.status === 'completed' ? 'Yuvildi' : 'Kutilmoqda'}</span></td>
+                    <td class="p-4 flex gap-2">
+                        <button onclick="updateStatus(${b.id})" class="bg-green-600 p-2 rounded text-xs">Yuvildi</button>
+                        <button onclick="deleteBooking(${b.id})" class="bg-red-600 p-2 rounded text-xs">Bo'shatish</button>
+                    </td>
+                </tr>`;
+                body.innerHTML += row;
+            });
+        }
+
+        async function updateStatus(id) {
+            await fetch('http://localhost:3000/api/admin/complete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id})
+            });
+            loadAdminData();
+        }
+
+        async function deleteBooking(id) {
+            if(confirm("Vaqtni bo'shatmoqchimisiz?")) {
+                await fetch('http://localhost:3000/api/admin/delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({id})
+                });
+                loadAdminData();
+            }
+        }
+    </script>
+</body>
+</html>
