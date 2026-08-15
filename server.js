@@ -9,6 +9,10 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
+// --- MUHIM: Statik fayllar uchun (index.html ni ochish uchun) ---
+// Bu kod joriy papkadagi barcha fayllarni (rasm, html, css) server orqali ochishga ruxsat beradi
+app.use(express.static(path.join(__dirname)));
+
 const DATA_FILE = path.join(__dirname, 'bookings.json');
 const bot = new Telegraf(process.env.BOT_TOKEN);
 const ADMIN_ID = process.env.ADMIN_CHAT_ID;
@@ -19,10 +23,15 @@ const getBookings = () => {
     return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8') || "[]");
 };
 
-// Ma'lumotlarni saqlash
 const saveBookings = (data) => fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
 
-// API YO'LLARI
+// --- WEB YO'LLARI (API) ---
+
+// Asosiy sahifani yuborish
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/api/booked-times', (req, res) => {
     res.json(getBookings().map(b => b.time));
 });
@@ -39,7 +48,7 @@ app.post('/api/book', (req, res) => {
     saveBookings(bookings);
 
     const msg = `🚀 YANGI BUYURTMA (WEB)!\n\n👤 Mijoz: ${newOrder.name}\n📞 Tel: ${newOrder.phone}\n🚗 Mashina: ${newOrder.car}\n⏰ Vaqt: ${newOrder.time}`;
-    bot.telegram.sendMessage(ADMIN_ID, msg).catch(e => console.log("TG Send Error"));
+    bot.telegram.sendMessage(ADMIN_ID, msg).catch(e => console.log("TG Error"));
     res.json({ success: true });
 });
 
@@ -60,9 +69,8 @@ app.post('/api/admin/delete', (req, res) => {
     res.json({ success: true });
 });
 
-// TELEGRAM BOT LOGIKASI
-bot.start((ctx) => ctx.reply("Assalomu alaykum! Avtomoyka botiga xush kelibsiz.\nBand qilish uchun /book buyrug'ini bosing."));
-
+// --- TELEGRAM BOT ---
+bot.start((ctx) => ctx.reply("Assalomu alaykum! Avtomoyka botiga xush kelibsiz."));
 bot.command('book', (ctx) => {
     ctx.reply('Toifani tanlang:', Markup.inlineKeyboard([
         [Markup.button.callback('🚗 Shaxsiy', 't_p')],
@@ -73,18 +81,14 @@ bot.command('book', (ctx) => {
 
 bot.on('callback_query', (ctx) => {
     ctx.answerCbQuery();
-    ctx.reply("Iltimos, ma'lumotlarni quyidagicha yuboring:\n\nIsm, Tel, Mashina modeli, Vaqt\n\nMasalan: Ali, +998901234567, Malibu 2, 14:00");
+    ctx.reply("Format: Ism, Tel, Mashina, Vaqt");
 });
 
 bot.on('text', (ctx) => {
     if (ctx.message.text.startsWith('/')) return;
     const parts = ctx.message.text.split(',').map(p => p.trim());
-    
     if (parts.length === 4) {
         const bookings = getBookings();
-        const isTaken = bookings.some(b => b.time === parts[3]);
-        if (isTaken) return ctx.reply("⚠️ Kechirasiz, bu vaqt band.");
-
         const newOrder = {
             id: Date.now(),
             name: parts[0],
@@ -97,19 +101,17 @@ bot.on('text', (ctx) => {
         };
         bookings.push(newOrder);
         saveBookings(bookings);
-
-        ctx.reply("✅ Rahmat! Buyurtmangiz qabul qilindi.");
+        ctx.reply("✅ Qabul qilindi.");
         bot.telegram.sendMessage(ADMIN_ID, `🚀 YANGI BUYURTMA (BOT)!\n\n👤 Mijoz: ${parts[0]}\n🚗 Mashina: ${parts[2]}\n⏰ Vaqt: ${parts[3]}`);
-    } else {
-        ctx.reply("⚠️ Format xato! Namuna:\nIsm, Tel, Mashina, Vaqt");
     }
 });
 
-// SERVERNI YOQISH
-app.listen(3000, () => {
-    console.log(`✅ Server http://localhost:3000 portida ishga tushdi`);
+// --- SERVERNI ISHGA TUSHIRISH ---
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log(`✅ Server ishga tushdi: http://localhost:${PORT}`);
 });
 
 bot.launch({ dropPendingUpdates: true }).then(() => {
-    console.log("✅ Telegram Bot polling boshladi");
-}).catch(err => console.error("❌ Bot yoqilmadi:", err.message));
+    console.log("✅ Telegram Bot ishlamoqda");
+});
